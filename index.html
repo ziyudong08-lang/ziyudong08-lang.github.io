@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>奢侈品定价模拟器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <style>
+        /* CSS 样式保持一致，这里省略部分 */
+        body {
+            background: linear-gradient(to bottom right, #111827, #000);
+            color: #fff;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            margin: 0;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .title { text-align: center; margin-bottom: 30px; }
+        .title h1 { font-size: 2.5rem; background: linear-gradient(to right, #facc15, #fde68a); -webkit-background-clip: text; color: transparent; margin: 0; }
+        .title p { color: #9ca3af; margin: 5px 0 0; }
+        .mode-switch { background: #1f2937; border-radius: 8px; padding: 20px; margin-bottom: 20px; text-align: center; border: 1px solid #374151; }
+        .mode-btn { padding: 10px 20px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; margin: 0 10px; transition: all 0.3s; }
+        .mode-btn:not(.active) { background: #374151; color: #d1d5db; }
+        .mode-btn:not(.active):hover { background: #4b5563; }
+        .mode-btn.active { background: linear-gradient(to right, #f59e0b, #fbbf24); color: #fff; box-shadow: 0 4px 6px rgba(245, 158, 11, 0.2); }
+        .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 20px; }
+        .control-panel { display: flex; flex-direction: column; gap: 20px; }
+        .card { background: #1f2937; border-radius: 8px; padding: 20px; border: 1px solid #374151; }
+        .card label { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; margin-bottom: 10px; }
+        .slider-container { display: flex; align-items: center; gap: 15px; margin-bottom: 5px; }
+        .slider { flex: 1; height: 6px; background: #374151; border-radius: 3px; appearance: none; }
+        .slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #facc15; cursor: pointer; }
+        .value { font-size: 1.2rem; font-weight: bold; min-width: 60px; color: #facc15; }
+        .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .metric-card { border-radius: 8px; padding: 15px; text-align: center; }
+        .metric-card:nth-child(1) { background: linear-gradient(to bottom right, #2563eb, #3b82f6); }
+        .metric-card:nth-child(2) { background: linear-gradient(to bottom right, #059669, #10b981); }
+        .metric-card:nth-child(3) { background: linear-gradient(to bottom right, #7c3aed, #8b5cf6); }
+        .metric-card:nth-child(4) { background: linear-gradient(to bottom right, #d97706, #f59e0b); }
+        .metric-card .label { font-size: 0.9rem; opacity: 0.8; margin-bottom: 5px; }
+        .metric-card .value { font-size: 1.5rem; color: #fff; }
+        .chart-container { height: 300px; }
+        .theory { background: #1f2937; border-radius: 8px; padding: 20px; border: 1px solid #374151; }
+        .theory h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; }
+        .theory-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 15px; }
+        /* === 新增样式 === */
+        .explanation-card {
+            background: #1f2937;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #facc15; /* 醒目边框 */
+            margin-top: 20px;
+        }
+        .explanation-card h4 { color: #facc15; margin-bottom: 10px; }
+        .explanation-text p { margin-bottom: 10px; color: #d1d5db; line-height: 1.6; }
+        .explanation-text strong { color: #fff; }
+        /* ================== */
+        .tip { background: #111827; border: 1px solid #f59e0b; border-radius: 6px; padding: 15px; margin-top: 15px; }
+        .tip h4 { color: #facc15; margin-bottom: 5px; }
+        .footer { text-align: center; margin-top: 30px; color: #9ca3af; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="title">
+            <h1>奢侈品定价模拟器</h1>
+            <p>探索韦伯伦效应：为什么爱马仕越贵越火？</p>
+        </div>
+        <div class="mode-switch">
+            <button class="mode-btn" id="normalMode">普通品牌模式</button>
+            <button class="mode-btn active" id="luxuryMode">奢侈品模式 ✨</button>
+            <p id="modeDesc" style="margin-top: 10px; color: #9ca3af; font-size: 0.9rem;">
+                🎯 当前模式：奢侈品（适用韦伯伦效应，价格超过60元后需求上升）
+            </p>
+        </div>
+        <div class="grid">
+            <div class="control-panel">
+                <div class="card">
+                    <label>💰 商品定价</label>
+                    <div class="slider-container">
+                        <input type="range" min="10" max="150" value="50" class="slider" id="priceSlider">
+                        <span class="value" id="priceValue">¥50</span>
+                    </div>
+                    <p style="font-size: 0.8rem; color: #6b7280;">成本价：¥20 | 建议范围：¥10-150</p>
+                </div>
+                <div class="card">
+                    <label>🎁 稀缺性策略</label>
+                    <div class="slider-container">
+                        <input type="range" min="0" max="100" value="50" class="slider" id="scarcitySlider">
+                        <span class="value" id="scarcityValue">50%</span>
+                    </div>
+                    <p style="font-size: 0.8rem; color: #6b7280;" id="scarcityDesc">适度限量</p>
+                </div>
+                <div class="card">
+                    <label>📊 营销预算</label>
+                    <div class="slider-container">
+                        <input type="range" min="0" max="100" value="30" class="slider" id="marketingSlider">
+                        <span class="value" id="marketingValue">¥30k</span>
+                    </div>
+                    <p style="font-size: 0.8rem; color: #6b7280;">明星代言、社交媒体、品牌活动</p>
+                </div>
+                <div class="explanation-card">
+                    <h4>当前模型解释</h4>
+                    <div class="explanation-text" id="modelExplanation">
+                        <p>请调整滑块，查看实时经济学解读...</p>
+                    </div>
+                </div>
+                </div>
+            <div class="data-panel">
+                <div class="metrics">
+                    <div class="metric-card">
+                        <div class="label">需求量</div>
+                        <div class="value" id="demandValue">0</div>
+                        <div style="font-size: 0.8rem; opacity: 0.8;">千件/月</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">月收入</div>
+                        <div class="value" id="revenueValue">¥0k</div>
+                        <div style="font-size: 0.8rem; opacity: 0.8;">总销售额</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">净利润</div>
+                        <div class="value" id="profitValue">¥0k</div>
+                        <div style="font-size: 0.8rem; opacity: 0.8;" id="profitStatus">盈利</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">品牌价值</div>
+                        <div class="value" id="brandValue">0</div>
+                        <div style="font-size: 0.8rem; opacity: 0.8;">满分100</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom: 15px;">需求与利润曲线</h3>
+                    <div class="chart-container">
+                        <canvas id="pricingChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="theory">
+            <h3>📚 博弈论解读</h3>
+            <div class="theory-grid">
+                <div>
+                    <h4>普通品牌模式</h4>
+                    <ul>
+                        <li>• 遵循<span style="color: #3b82f6;">传统需求法则</span>：价格↑ → 需求↓</li>
+                        <li>• 消费者关注<span style="color: #3b82f6;">性价比</span>，理性决策</li>
+                        <li>• 最优策略：找到<span style="color: #3b82f6;">利润最大化</span>的平衡点</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>奢侈品模式</h4>
+                    <ul>
+                        <li>• 触发<span style="color: #8b5cf6;">韦伯伦效应</span>：价格超60元后，价格↑ → 需求↑</li>
+                        <li>• <span style="color: #8b5cf6;">信号博弈</span>：高价格传递“稀缺性”和“身份象征”</li>
+                        <li>• <span style="color: #8b5cf6;">炫耀消费</span>：消费者买的是“社会地位”而非使用价值</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="tip">
+                <h4>实验建议：</h4>
+                <p style="font-size: 0.9rem; color: #d1d5db;">
+                    尝试在<span style="color: #facc15;">奢侈品模式</span>下，将价格调至<span style="color: #facc15;">60元以上</span>，
+                    同时将<span style="color: #8b5cf6;">稀缺性</span>设为<span style="color: #8b5cf6;">80%+</span>，
+                    观察需求曲线如何违背常规经济学规律！
+                </p>
+            </div>
+        </div>
+        <div class="footer">
+            <p>基于《博弈论》课程报告 - 奢侈品定价的信号博弈与韦伯伦效应研究</p>
+            <p style="margin-top: 5px;">数据模型参考：Spence信号博弈理论 + Veblen炫耀消费理论</p>
+        </div>
+    </div>
+
+    <script>
+        // 顶部变量和 DOM 绑定 (新增解释面板)
+        let isLuxury = true;
+        let price = 50;
+        let scarcity = 50;
+        let marketing = 30;
+        let chart = null;
+        // ... (省略其他 DOM 绑定)
+        const priceSlider = document.getElementById('priceSlider');
+        const priceValue = document.getElementById('priceValue');
+        const scarcitySlider = document.getElementById('scarcitySlider');
+        const scarcityValue = document.getElementById('scarcityValue');
+        const scarcityDesc = document.getElementById('scarcityDesc');
+        const marketingSlider = document.getElementById('marketingSlider');
+        const marketingValue = document.getElementById('marketingValue');
+        const normalModeBtn = document.getElementById('normalMode');
+        const luxuryModeBtn = document.getElementById('luxuryMode');
+        const modeDesc = document.getElementById('modeDesc');
+        const demandValue = document.getElementById('demandValue');
+        const revenueValue = document.getElementById('revenueValue');
+        const profitValue = document.getElementById('profitValue');
+        const profitStatus = document.getElementById('profitStatus');
+        const brandValue = document.getElementById('brandValue');
+        const modelExplanation = document.getElementById('modelExplanation'); // 新增解释面板
+
+        // 交互逻辑 (无需修改)
+        normalModeBtn.addEventListener('click', () => {
+            isLuxury = false;
+            normalModeBtn.classList.add('active');
+            luxuryModeBtn.classList.remove('active');
+            modeDesc.textContent = '📊 当前模式：普通商品（遵循传统需求法则，价格越高需求越低）';
+            updateAll();
+        });
+        luxuryModeBtn.addEventListener('click', () => {
+            isLuxury = true;
+            luxuryModeBtn.classList.add('active');
+            normalModeBtn.classList.remove('active');
+            modeDesc.textContent = '🎯 当前模式：奢侈品（适用韦伯伦效应，价格超过60元后需求上升）';
+            updateAll();
+        });
+        priceSlider.addEventListener('input', (e) => {
+            price = Number(e.target.value);
+            priceValue.textContent = `¥${price}`;
+            updateAll();
+        });
+        scarcitySlider.addEventListener('input', (e) => {
+            scarcity = Number(e.target.value);
+            scarcityValue.textContent = `${scarcity}%`;
+            if (scarcity < 30) {
+                scarcityDesc.textContent = '供应充足';
+            } else if (scarcity < 70) {
+                scarcityDesc.textContent = '适度限量';
+            } else {
+                scarcityDesc.textContent = '极度稀缺（配货制）';
+            }
+            updateAll();
+        });
+        marketingSlider.addEventListener('input', (e) => {
+            marketing = Number(e.target.value);
+            marketingValue.textContent = `¥${marketing}k`;
+            updateAll();
+        });
+
+        // Fetch API (无需修改)
+        async function fetchData() {
+            const res = await fetch('/calculate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ price, isLuxury, scarcity, marketing })
+            });
+            return res.json();
+        }
+        async function fetchChartData() {
+            const res = await fetch('/chart-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isLuxury, scarcity, marketing })
+            });
+            return res.json();
+        }
+
+        // === 新增：动态生成解释内容 ===
+        function generateExplanation(result) {
+            let html = ``;
+            const cost = 20; // 单位成本
+            const veblenPrice = 60; // 韦伯伦效应触发价格
+
+            // 1. 模式和定价区间的解释
+            if (isLuxury) {
+                html += `<p><strong>模式：</strong>奢侈品模式</p>`;
+                if (price >= veblenPrice) {
+                    html += `<p><strong>定价区域：</strong><span style="color:#8b5cf6;">韦伯伦效应区 (¥${veblenPrice}+)</span>。高价正在作为“身份信号”，刺激需求，但需配合稀缺性。</p>`;
+                } else if (price < veblenPrice && price >= cost) {
+                    html += `<p><strong>定价区域：</strong>常规需求区 (¥${cost}-¥${veblenPrice})。在这个阶段，价格仍然是负面因素。</p>`;
+                } else if (price < cost) {
+                     html += `<p><strong>定价区域：</strong><span style="color:#ef4444;">品牌受损区 (¥${cost}以下)</span>。价格低于成本，将严重损害品牌形象和稀缺性感知。</p>`;
+                }
+            } else {
+                html += `<p><strong>模式：</strong>普通品牌模式。需求完全遵循<span style="color:#3b82f6;">传统需求法则</span>。</p>`;
+            }
+
+            // 2. 稀缺性对曲线形状的影响
+            if (scarcity > 75) {
+                html += `<p><strong>稀缺性 ($${scarcity}%)：</strong><span style="color:#facc15;">极高（配货制）</span>。这使曲线整体上移，强化了产品的专属感和高需求时的需求弹性。</p>`;
+            } else if (scarcity < 30) {
+                html += `<p><strong>稀缺性 ($${scarcity}%)：</strong><span style="color:#ef4444;">过低</span>。稀释了奢侈品光环，是抑制需求曲线的最主要因素之一。</p>`;
+            } else {
+                html += `<p><strong>稀缺性 ($${scarcity}%)：</strong>适中。在一定程度上维护了品牌独特性。</p>`;
+            }
+
+            // 3. 利润和收入的总结
+            if (result.profitStatus === '盈利') {
+                html += `<p><strong>当前结果：</strong><span style="color:#10b981;">策略成功盈利 (¥${result.profit}k)</span>。高定价和高品牌价值的结合产生了高利润。</p>`;
+            } else {
+                html += `<p><strong>当前结果：</strong><span style="color:#ef4444;">策略失败，处于亏损 (¥${result.profit}k)</span>。总成本 (尤其是营销或单位成本) 超过了总收入。</p>`;
+            }
+
+            modelExplanation.innerHTML = html;
+        }
+        // ===================================
+
+
+        // 初始化图表 (已修改：新增点半径配置)
+        async function initChart() {
+            const ctx = document.getElementById('pricingChart').getContext('2d');
+            const data = await fetchChartData();
+
+            // 准备点半径数组，初始化为0
+            const initialRadii = new Array(data.length).fill(0);
+            const currentPriceIndex = data.map(item => item.price).findIndex(p => p == price);
+            if (currentPriceIndex !== -1) {
+                 initialRadii[currentPriceIndex] = 8; // 标记当前点
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(item => item.price),
+                    datasets: [
+                        {
+                            label: '需求量',
+                            data: data.map(item => item.demand),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: false,
+                            yAxisID: 'y1',
+                            // === 修正点 1: 初始化点位标记 ===
+                            pointRadius: initialRadii,
+                            pointBackgroundColor: '#facc15', // 黄色标记点
+                            pointBorderColor: '#fff',
+                            // ===========================
+                        },
+                        {
+                            label: '利润（千）',
+                            data: data.map(item => item.profit),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: false,
+                            yAxisID: 'y',
+                            // === 修正点 2: 初始化点位标记 ===
+                            pointRadius: initialRadii,
+                            pointBackgroundColor: '#fff', // 白色标记点
+                            pointBorderColor: '#10b981',
+                            // ===========================
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: {
+                            title: { display: true, text: '价格 (¥)', color: '#9ca3af' },
+                            grid: { color: 'rgba(55, 65, 81, 0.5)' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        y: {
+                            type: 'linear', position: 'left',
+                            title: { display: true, text: '利润 (千)', color: '#10b981' },
+                            grid: { color: 'rgba(55, 65, 81, 0.5)' },
+                            ticks: { color: '#10b981' }
+                        },
+                        y1: {
+                            type: 'linear', position: 'right',
+                            title: { display: true, text: '需求量', color: '#3b82f6' },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#3b82f6' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#fff' } },
+                        tooltip: { backgroundColor: '#1f2937', borderColor: '#374151', borderWidth: 1 },
+                        annotation: {
+                            annotations: {
+                                line1: {
+                                    type: 'line', xMin: 60, xMax: 60, borderColor: '#ef4444', borderWidth: 2, borderDash: [5, 5],
+                                    label: { content: '韦伯伦临界点', display: isLuxury, position: 'top', color: '#ef4444' }
+                                },
+                                line2: {
+                                    type: 'line', xMin: price, xMax: price, borderColor: '#facc15', borderWidth: 2,
+                                    label: { content: '当前价格', display: true, position: 'top', color: '#facc15' }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新图表数据 (已修改：新增点半径配置)
+        async function updateChart() {
+            try {
+                const data = await fetchChartData();
+                chart.data.labels = data.map(item => item.price);
+                chart.data.datasets[0].data = data.map(item => item.demand);
+                chart.data.datasets[1].data = data.map(item => item.profit);
+
+                // === 修正点 3: 动态标记当前点位 ===
+                const currentPriceIndex = chart.data.labels.findIndex(p => p == price);
+                const markerRadii = new Array(chart.data.labels.length).fill(0);
+                if (currentPriceIndex !== -1) {
+                    markerRadii[currentPriceIndex] = 8;
+                }
+                chart.data.datasets[0].pointRadius = markerRadii;
+                chart.data.datasets[1].pointRadius = markerRadii;
+                // ===================================
+
+                chart.options.plugins.annotation.annotations.line1.label.display = isLuxury;
+                chart.options.plugins.annotation.annotations.line2.xMin = price;
+                chart.options.plugins.annotation.annotations.line2.xMax = price;
+
+                chart.update();
+            } catch (error) {
+                console.error("更新图表失败:", error);
+            }
+        }
+
+        // 统一更新函数 (新增解释面板调用)
+        async function updateAll() {
+            fetchData().then(result => {
+                demandValue.textContent = result.demand;
+                revenueValue.textContent = `¥${result.revenue}k`;
+                profitValue.textContent = `¥${result.profit}k`;
+                profitStatus.textContent = result.profitStatus;
+                profitStatus.style.color = result.profitStatus === '盈利' ? '#10b981' : '#ef4444';
+                brandValue.textContent = result.brandValue;
+
+                // === 修正点 4: 调用解释生成函数 ===
+                generateExplanation(result);
+            });
+
+            if (chart) {
+                await updateChart();
+            } else {
+                await initChart();
+            }
+        }
+
+        // 页面加载时初始化
+        window.onload = updateAll;
+    </script>
+</body>
+</html>
